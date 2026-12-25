@@ -2,7 +2,7 @@
 #
 # Chromium-based browsers read enterprise policies only from /etc on Linux, so
 # policies are set through the NixOS module, not here.
-self:
+{ heliumFor, systems }:
 {
   config,
   lib,
@@ -21,9 +21,20 @@ in
     package = lib.mkOption {
       type = lib.types.package;
       default =
-        self.packages.${system}.helium or (throw "helium-nix: Helium is not packaged for ${system}");
-      defaultText = lib.literalExpression "inputs.helium-nix.packages.\${pkgs.stdenv.hostPlatform.system}.helium";
-      description = "The Helium package to install. Must support `.override { commandLineArgs = ...; }` when {option}`programs.helium.commandLineArgs` is set.";
+        if lib.elem system systems then
+          heliumFor pkgs
+        else
+          throw "helium-nix: Helium is not packaged for ${system}";
+      defaultText = lib.literalMD "Helium built with the `pkgs` of this configuration";
+      example = lib.literalExpression "inputs.helium-nix.packages.\${pkgs.stdenv.hostPlatform.system}.helium";
+      description = ''
+        The Helium package to install. By default its libraries come from the `pkgs` of this
+        configuration, so they are shared with the rest of the system. Set it to the example to use
+        the Nixpkgs revision this flake was tested with instead.
+
+        Must support `.override { commandLineArgs = ...; }` when
+        {option}`programs.helium.commandLineArgs` is set.
+      '';
     };
 
     commandLineArgs = lib.mkOption {

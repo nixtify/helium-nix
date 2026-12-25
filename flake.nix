@@ -89,12 +89,12 @@
         };
 
       nixosModules = {
-        helium = import ./modules/nixos.nix self;
+        helium = import ./modules/nixos.nix { inherit heliumFor systems; };
         default = self.nixosModules.helium;
       };
 
       homeModules = {
-        helium = import ./modules/home-manager.nix self;
+        helium = import ./modules/home-manager.nix { inherit heliumFor systems; };
         default = self.homeModules.helium;
       };
       # Older Home Manager setups look for this name.

@@ -24,6 +24,33 @@ let
 
   overridden = helium.override { commandLineArgs = flags; };
 
+  # A host whose Nixpkgs differs from the one locked by this flake.
+  hostOverlay = _final: prev: {
+    speechd-minimal = prev.speechd-minimal.overrideAttrs { helium_nix_test = "host"; };
+  };
+  hostPkgs = pkgs.extend hostOverlay;
+
+  nixosWith =
+    extra:
+    nixosSystem {
+      modules = [
+        self.nixosModules.default
+        {
+          nixpkgs.hostPlatform = system;
+          nixpkgs.overlays = [ hostOverlay ];
+          boot.isContainer = true;
+          system.stateVersion = "26.05";
+          programs.helium.enable = true;
+        }
+        extra
+      ];
+    };
+  heliumIn = nixos: lib.filter isHelium nixos.config.environment.systemPackages;
+  hostHelium = heliumIn (nixosWith { });
+  pinnedHelium = heliumIn (nixosWith {
+    programs.helium.package = helium;
+  });
+
   nixos = nixosSystem {
     modules = [
       self.nixosModules.default
@@ -42,25 +69,29 @@ let
   nixosHelium = lib.filter isHelium nixos.config.environment.systemPackages;
 
   # Minimal stand-in for Home Manager's `home.packages`.
-  home = lib.evalModules {
-    modules = [
-      self.homeModules.default
-      {
-        options.home.packages = lib.mkOption {
-          type = lib.types.listOf lib.types.package;
-          default = [ ];
-        };
-        config = {
-          _module.args.pkgs = pkgs;
-          programs.helium = {
-            enable = true;
-            commandLineArgs = flags;
+  homeWith =
+    pkgs: commandLineArgs:
+    lib.evalModules {
+      modules = [
+        self.homeModules.default
+        {
+          options.home.packages = lib.mkOption {
+            type = lib.types.listOf lib.types.package;
+            default = [ ];
           };
-        };
-      }
-    ];
-  };
-  homeHelium = lib.filter isHelium home.config.home.packages;
+          config = {
+            _module.args.pkgs = pkgs;
+            programs.helium = {
+              enable = true;
+              inherit commandLineArgs;
+            };
+          };
+        }
+      ];
+    };
+  homeHeliumWith = pkgs: args: lib.filter isHelium (homeWith pkgs args).config.home.packages;
+  homeHelium = homeHeliumWith pkgs flags;
+  homeHostHelium = homeHeliumWith hostPkgs [ ];
 
   checks = [
     (lib.assertMsg (passesFlags overridden) "helium.override does not pass commandLineArgs")
@@ -75,6 +106,13 @@ let
     (lib.assertMsg (
       lib.length homeHelium == 1 && passesFlags (lib.head homeHelium)
     ) "the Home Manager module does not install Helium with its commandLineArgs")
+    (lib.assertMsg (
+      (lib.head hostHelium).drvPath != helium.drvPath
+      && (lib.head homeHostHelium).drvPath == (lib.head hostHelium).drvPath
+    ) "the modules do not build Helium with the Nixpkgs of the configuration")
+    (lib.assertMsg (
+      (lib.head pinnedHelium).drvPath == helium.drvPath
+    ) "the package option does not restore the locked Helium")
   ];
 in
 assert lib.all lib.id checks;

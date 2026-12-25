@@ -30,6 +30,14 @@ homeModules.{default,helium}      # homeManagerModules is an alias
 - That directory is shared: these policies also apply to Chromium, and `programs.chromium` policies also apply to Helium.
 - A custom `package` must support `.override { commandLineArgs = ...; }`.
 
+## Which Nixpkgs is used
+
+- **Modules and overlay:** the Nixpkgs of the user's configuration, so libraries are shared with the system. No `inputs.nixpkgs.follows` is needed for that.
+- **`nix run`, `nix profile` and `packages.*`:** the revision in this repository's `flake.lock`, which CI tests.
+- **Fallback:** set `programs.helium.package` to the matching `packages.<system>` output to use the locked revision in a module. Nix does not switch over by itself when a build fails.
+
+Never let a module default point to `self.packages`: that brings back a second copy of every library. `tests/modules.nix` guards this.
+
 ## Without a module
 
 ```nix

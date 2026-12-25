@@ -93,6 +93,16 @@ environment.sessionVariables.NIXOS_OZONE_WL = "1"; # NixOS
 
 Policies use Chromium's shared directory, so they also apply to Chromium on the same machine.
 
+## One set of libraries
+
+The modules use the Nixpkgs of your own configuration, so libraries are shared with the rest of your system instead of being installed a second time. `nix run` and `nix profile` use the tested revision from this repository.
+
+If your Nixpkgs ever causes trouble, switch back to the tested build:
+
+```nix
+programs.helium.package = inputs.helium-nix.packages.${pkgs.stdenv.hostPlatform.system}.helium;
+```
+
 ---
 
 <sub>Packaging code: GPL-3.0-only. Independent project, not affiliated with Helium. Details in <a href="NOTICE.md">NOTICE.md</a>.</sub>
